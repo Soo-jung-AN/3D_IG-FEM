@@ -5,11 +5,10 @@ from scipy.spatial import Delaunay
 from mpl_toolkits.axes_grid1 import make_axes_locatable
 from scipy.spatial import Delaunay
 import numpy.linalg as lina
-from Assembly3 import M_assembly_3D_block, A_assembly_3D_block, R_assembly_3D_block
-from preprocessing3 import reshape_3D, Get_shf_coef_3D, Get_gp_cood_3D, remove_unused_nodes
+from igfem_solver import SOLVERS, deformation_gradient, select_solver
+from preprocessing3 import reshape_3D
 from rock_physics import synthesize_vpvs, zoned_initial_properties
-from scipy import sparse
-from scipy.sparse.linalg import splu
+import argparse
 import vtk
 np.set_printoptions(precision=10, threshold=20000000, linewidth=20000000)
 ############################################################################################################################################################
@@ -53,6 +52,11 @@ def VTKUnstructuredConverter2(points, rad, E11, E22, E33, E12, E13, E23, vol, di
             write_scalar(f, name, arr)
     print("vtkGenerationisDone")
 
+parser = argparse.ArgumentParser()
+parser.add_argument("--solver", choices=SOLVERS, help="default: IGFEM_SOLVER or auto")
+solver = select_solver(parser.parse_args().solver)
+print(f"IG-FEM solver: {solver}", flush=True)
+
 undeformed_cood = np.loadtxt("./txt/init_pos.txt") 
 deformed_cood = np.loadtxt("./txt/m4_1_pos.txt") 
 ContactForce = np.loadtxt('./txt/m4_1_contactF.txt')
@@ -75,74 +79,19 @@ for _ in range(num_cells):
     if id_list.GetNumberOfIds() == 4:
         tetra_indices.append([id_list.GetId(j) for j in range(4)])
 tetra_indices = np.array(tetra_indices)
-TT_E = len(tetra_indices)
 print(f"Tetrahedral Elements Shape: {tetra_indices.shape}")
 ele_id = tetra_indices
 print(len(ele_id))
 ele_id = reshape_3D(undeformed_cood, ele_id)
 print('after',len(ele_id))
-U = deformed_cood - undeformed_cood
-Ux, Uy, Uz = U[:,0], U[:,1], U[:,2]
-Z_disp = Uz
-#################################################################################
-# fig = plt.figure(figsize=(10, 8))
-# ax = fig.add_subplot(111, projection="3d")
-# for tet in tetra_indices:
-#     tetra_points = points[tet]
-#     verts = [[tetra_points[j] for j in [0, 1, 2]], 
-#              [tetra_points[j] for j in [0, 1, 3]], 
-#              [tetra_points[j] for j in [1, 2, 3]], 
-#              [tetra_points[j] for j in [0, 2, 3]]]s
-#     ax.add_collection3d(Poly3DCollection(verts, alpha=0.3, edgecolor="k"))
-# ax.scatter(points[:, 0], points[:, 1], points[:, 2], c="r", marker="o", s=10)
-# ax.set_xlabel("X-axis");ax.set_ylabel("Y-axis");ax.set_zlabel("Z-axis");ax.set_title("3D Tetrahedral Mesh from VTU")
-# plt.show()
-#################################################################################
-# Implicit-Global finite element method
+Z_disp = deformed_cood[:, 2] - undeformed_cood[:, 2]
+
 import time
 solving_time = time.time()
-SC_mat_e = np.zeros((TT_E, 4, 4), dtype=np.float64)
-Get_shf_coef_3D(SC_mat_e, ele_id, undeformed_cood)
-PQ_detJ_e = np.zeros((TT_E, 4, 4), dtype=np.float64)
-Get_gp_cood_3D(PQ_detJ_e, ele_id, undeformed_cood)
-
-# The full 9*p_num system is block diagonal with only a handful of distinct
-# blocks, so assemble one copy of each and reuse a single factorisation for
-# all nine components (see the note in Assembly3.py). Identical result, ~6x
-# less assembly memory, and a p_num-sized solve instead of a 9*p_num one.
-nnz = 16 * TT_E
-M_RC = np.zeros((2, nnz), dtype=np.int64); M_data = np.zeros(nnz, dtype=np.float64)
-M_assembly_3D_block(SC_mat_e, ele_id, undeformed_cood, PQ_detJ_e, M_RC, M_data)
-M0 = sparse.csr_matrix((M_data, (M_RC[0], M_RC[1])), shape=(p_num, p_num)).tocsc()
-del M_RC, M_data
-
-A_RC = np.zeros((2, nnz), dtype=np.int64)
-Ax_data = np.zeros(nnz, dtype=np.float64)
-Ay_data = np.zeros(nnz, dtype=np.float64)
-Az_data = np.zeros(nnz, dtype=np.float64)
-A_assembly_3D_block(SC_mat_e, ele_id, undeformed_cood, PQ_detJ_e, A_RC, Ax_data, Ay_data, Az_data)
-Ax = sparse.csr_matrix((Ax_data, (A_RC[0], A_RC[1])), shape=(p_num, p_num))
-Ay = sparse.csr_matrix((Ay_data, (A_RC[0], A_RC[1])), shape=(p_num, p_num))
-Az = sparse.csr_matrix((Az_data, (A_RC[0], A_RC[1])), shape=(p_num, p_num))
-del A_RC, Ax_data, Ay_data, Az_data
-
-R0 = np.zeros(p_num, dtype=np.float64)
-R_assembly_3D_block(SC_mat_e, ele_id, undeformed_cood, PQ_detJ_e, R0)
-
-# One factorisation of the mass matrix, reused for all nine right-hand sides.
-# M0^-1 R0 == 1 exactly (partition of unity), so adding R0 to the diagonal
-# components turns them into the deformation gradient F_ii = 1 + H_ii, while
-# the off-diagonal components stay as the displacement gradient H_ij.
-lu = splu(M0)
-F11 = lu.solve(Ax @ Ux + R0)
-F22 = lu.solve(Ay @ Uy + R0)
-F33 = lu.solve(Az @ Uz + R0)
-H12 = lu.solve(Ay @ Ux)
-H23 = lu.solve(Az @ Uy)
-H31 = lu.solve(Ax @ Uz)
-H13 = lu.solve(Az @ Ux)
-H21 = lu.solve(Ax @ Uy)
-H32 = lu.solve(Ay @ Uz)
+F = deformation_gradient(undeformed_cood, deformed_cood, ele_id, solver=solver)
+F11, H12, H13 = F[:, 0, :].T
+H21, F22, H23 = F[:, 1, :].T
+H31, H32, F33 = F[:, 2, :].T
 
 H11, H22, H33 = F11 - 1, F22 - 1, F33 - 1
 
@@ -243,7 +192,7 @@ print("---IG-FEM strain calculation is done within",time.time()-solving_time,"se
 
 start = time.time()
 VTKUnstructuredConverter2(deformed_cood, rad, E11, E22, E33, E12, E13, E23, vol, distot, stresses, DynStress, Z_disp, components, phi_synth, Vp_synth, Vs_synth, VpVs_synth)
-print("---VTK convert is done within",time.time()-solving_time,"sec")
+print("---VTK convert is done within",time.time()-start,"sec")
 
 print("---3D IG-FEM strain calculation complete---")
 print("Computed F11 Tensor (First 3 values):", F11[:3])

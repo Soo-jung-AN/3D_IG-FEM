@@ -152,6 +152,7 @@ def main():
     ap.add_argument("--alpha", type=float, default=None,
                     help="max tetrahedron edge in m (default: 3x the median "
                          "nearest-neighbour spacing)")
+    ap.add_argument("--solver", choices=("auto", "pardiso", "superlu"))
     ap.add_argument("--q-min", type=float, default=0.05)
     ap.add_argument("--zmax", type=float, default=None,
                     help="drop particles above this z, e.g. an unconfined cap")
@@ -206,6 +207,8 @@ def main():
     if "strain" in wanted:
         cmd = [py, f"{HERE}/strain_analysis.py", "--init", init, "--pos", pos,
                "--q-min", a.q_min, "--out", strain_npz]
+        if a.solver:
+            cmd += ["--solver", a.solver]
         if a.alpha:
             cmd += ["--alpha", a.alpha]
         if a.zmax is not None:
@@ -215,6 +218,8 @@ def main():
     if "vp" in wanted:
         cmd = [py, f"{HERE}/vp_from_strain.py", "--init", init, "--pos", pos,
                "--density", density, "--q-min", a.q_min, "--out", vp_npz]
+        if a.solver:
+            cmd += ["--solver", a.solver]
         if a.alpha:
             cmd += ["--alpha", a.alpha]
         if a.zmax is not None:

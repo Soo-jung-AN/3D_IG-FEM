@@ -19,48 +19,8 @@ import argparse
 import time
 
 import numpy as np
-from scipy import sparse
-from scipy.sparse.linalg import splu
-
-from Assembly3 import M_assembly_3D_block, A_assembly_3D_block, R_assembly_3D_block
-from preprocessing3 import Get_shf_coef_3D, Get_gp_cood_3D
+from igfem_solver import SOLVERS, deformation_gradient, select_solver
 from vp_from_strain import build_mesh
-
-
-def deformation_gradient(X0, X1, ele_id):
-    """All nine components of F at every particle, by the IG-FEM
-    projection. Returns an (n, 3, 3) array."""
-    p_num, TT_E = len(X0), len(ele_id)
-    U = X1 - X0
-
-    SC = np.zeros((TT_E, 4, 4)); Get_shf_coef_3D(SC, ele_id, X0)
-    PQ = np.zeros((TT_E, 4, 4)); Get_gp_cood_3D(PQ, ele_id, X0)
-
-    nnz = 16 * TT_E
-    M_RC = np.zeros((2, nnz), dtype=np.int64); M_data = np.zeros(nnz)
-    M_assembly_3D_block(SC, ele_id, X0, PQ, M_RC, M_data)
-    M0 = sparse.csr_matrix((M_data, (M_RC[0], M_RC[1])), shape=(p_num, p_num)).tocsc()
-    del M_RC, M_data
-
-    A_RC = np.zeros((2, nnz), dtype=np.int64)
-    Ad = [np.zeros(nnz) for _ in range(3)]
-    A_assembly_3D_block(SC, ele_id, X0, PQ, A_RC, *Ad)
-    A = [sparse.csr_matrix((d, (A_RC[0], A_RC[1])), shape=(p_num, p_num)) for d in Ad]
-    del A_RC, Ad
-
-    R0 = np.zeros(p_num)
-    R_assembly_3D_block(SC, ele_id, X0, PQ, R0)
-    del SC, PQ
-
-    lu = splu(M0)
-    F = np.empty((p_num, 3, 3))
-    for i in range(3):          # component of u
-        for j in range(3):      # derivative direction
-            rhs = A[j] @ U[:, i]
-            if i == j:
-                rhs = rhs + R0          # F_ii = 1 + du_i/dX_i
-            F[:, i, j] = lu.solve(rhs)
-    return F
 
 
 def analyse(F):
@@ -97,7 +57,10 @@ def main():
     ap.add_argument("--zmax", type=float, default=None,
                     help="drop particles above this z before meshing")
     ap.add_argument("--out", default="./results/strain_tensor.npz")
+    ap.add_argument("--solver", choices=SOLVERS, help="default: IGFEM_SOLVER or auto")
     args = ap.parse_args()
+    solver = select_solver(args.solver)
+    print(f"IG-FEM solver: {solver}", flush=True)
     t0 = time.time()
 
     X0 = np.loadtxt(args.init)
@@ -107,7 +70,7 @@ def main():
         print(f"cutting {(~keep).sum()} particles above z = {args.zmax:.0f} m")
         X0, X1 = X0[keep], X1[keep]
     ele_id, _ = build_mesh(X0, args.q_min, args.alpha)
-    F = deformation_gradient(X0, X1, ele_id)
+    F = deformation_gradient(X0, X1, ele_id, solver=solver)
     a = analyse(F)
     E = a["E"]
 

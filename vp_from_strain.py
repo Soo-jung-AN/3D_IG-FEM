@@ -30,6 +30,7 @@ from scipy.spatial import Delaunay, cKDTree
 import rock_physics as R
 from preprocessing3 import tet_quality
 from run_stage import vol_strain
+from igfem_solver import SOLVERS, select_solver
 
 Q_MIN = 0.05
 ALPHA_FACTOR = 3.0     # max tetrahedron edge, in median nearest-neighbour spacings
@@ -160,7 +161,10 @@ def main():
     ap.add_argument("--alpha", type=float, default=None,
                     help="max tetrahedron edge in m (default 3x the median "
                          "nearest-neighbour spacing)")
+    ap.add_argument("--solver", choices=SOLVERS, help="default: IGFEM_SOLVER or auto")
     args = ap.parse_args()
+    solver = select_solver(args.solver)
+    print(f"IG-FEM solver: {solver}", flush=True)
     t0 = time.time()
 
     X0 = np.loadtxt(args.init)
@@ -179,7 +183,7 @@ def main():
           f"{(X0[:,2].max()-X0[:,2].min())/1e3:.2f} km", flush=True)
 
     ele_id, orphan = build_mesh(X0, args.q_min, args.alpha)
-    vol = vol_strain(X0, X1, ele_id)
+    vol = vol_strain(X0, X1, ele_id, solver=solver)
     vol_s = sspx_vol_strain(X0, X1)
     both = (np.abs(vol) < 1) & (np.abs(vol_s) < 1)
     print(f"\nvolumetric strain  IG-FEM  mean {vol.mean():+.4f}  median {np.median(vol):+.4f}"

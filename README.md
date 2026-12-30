@@ -8,20 +8,54 @@
 
 3D Delanauy triangulation is required to generate vtu mesh domain (e.g., tetrahedrone.vtu in the "main.py") using an open source visualization software, Paraview (https://www.paraview.org/).
 
-The 9*p_num sparse system is block diagonal: all nine of its mass-matrix
-blocks are the same p_num x p_num matrix, and the gradient operator has only
-three distinct blocks (d/dx, d/dy, d/dz). main.py assembles one copy of each
-and reuses a single LU factorisation for the nine right-hand sides, so the
-solve is p_num-sized rather than 9*p_num-sized. That is small enough for
-scipy's sparse solver; PyPardiso is no longer required.
+## Solver selection
 
-Please install "vtk" following code in terminal before running the "main.py"
+All strain runners use `igfem_solver.py`. For N particles, it assembles an N by N
+mass matrix, three derivative matrices and a reference vector. Each right-hand
+side uses column `3*i+j` for displacement component i and derivative direction j.
+The diagonal columns include the reference term. The output is the deformation
+gradient F with shape (N, 3, 3).
 
-"pip install vtk"
+Install the core dependencies and optionally PyPardiso with Intel MKL.
 
-(numpy, scipy and matplotlib are also required.)
+```sh
+python -m pip install numpy scipy matplotlib vtk
+python -m pip install pypardiso==0.4.6
+```
 
-# Memory & Runtime overview
+The default `auto` selects PARDISO when PyPardiso and MKL load successfully.
+It otherwise uses SciPy SuperLU. Set `--solver pardiso` to require PARDISO
+or `--solver superlu` for the SciPy implementation. The command line overrides
+the `IGFEM_SOLVER` environment variable. Each runner prints the selected solver.
+A numerical failure during factorization or solution stops the calculation.
+
+- PARDISO accepts the CSR matrix and nine right-hand sides in one call. The
+  solver releases its native factors after each projection.
+- SuperLU factors one CSC matrix and reuses the factors for nine solves.
+- MKL thread settings are controlled by the caller. For a one-thread comparison,
+  set `MKL_NUM_THREADS`, `OMP_NUM_THREADS` and `OPENBLAS_NUM_THREADS` to 1 before
+  launching Python. If MKL is outside the package search path, set
+  `PYPARDISO_MKL_RT` to the full path of its runtime library.
+
+Run the bundled stage in a fresh output directory to preserve archived data.
+
+```sh
+mkdir results_pardiso
+python run_stage.py m4_1 results_pardiso --solver pardiso
+python -m unittest -v test_igfem_solver test_igfem_cli
+```
+
+The same option applies to `main.py`, `strain_analysis.py`, `vp_from_strain.py`
+and the strain and velocity stages in `pfc_pipeline.py`. In Python, use
+`deformation_gradient(X0, X1, ele_id, solver="pardiso")` from `igfem_solver`.
+The tests run on small synthetic arrays and temporary files. The CLI test
+uses only the strain and velocity stages of the pipeline.
+
+## Earlier measurements with SuperLU
+
+The following measurements refer to the earlier implementation on a different
+machine. They predate this solver selector. For a fresh comparison, hold the
+mesh and displacement fixed and report assembly, solve and export separately.
 
 Total discrete element particles         : 259,943
 
