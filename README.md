@@ -10,11 +10,22 @@
 
 ## Solver selection
 
-All strain runners use `igfem_solver.py`. For N particles, it assembles an N by N
-mass matrix, three derivative matrices and a reference vector. Each right-hand
-side uses column `3*i+j` for displacement component i and derivative direction j.
-The diagonal columns include the reference term. The output is the deformation
-gradient F with shape (N, 3, 3).
+All strain runners call `deformation_gradient` in `igfem_solver.py`. Each batch
+of up to 32,768 four-node tetrahedra contributes to a consistent N by N
+mass matrix and nine right-hand sides. `tetra_projection.py` evaluates the
+four original Gauss points in barycentric coordinates once. Edge cross
+products give the determinant-weighted shape gradients. The displacement
+differences then give each element's contribution to the nine columns
+directly. Each node receives one quarter of the contribution, including
+the reference identity on columns 0, 4 and 8. The common signed determinant
+normalization is retained on both sides. The mass remains consistent.
+
+The output has shape (N, 3, 3). Column 3*i+j corresponds to displacement
+component i and derivative direction j. The explicit derivative matrices
+remain available via `assemble_projection` and `solve_gradient` for reference
+and reuse. The default strain path does not allocate those three matrices.
+Orient the tetrahedra consistently and remove degenerate elements before
+projection. The solver rejects unsupported particles.
 
 Install the core dependencies and optionally PyPardiso with Intel MKL.
 
@@ -42,7 +53,7 @@ Run the bundled stage in a fresh output directory to preserve archived data.
 ```sh
 mkdir results_pardiso
 python run_stage.py m4_1 results_pardiso --solver pardiso
-python -m unittest -v test_igfem_solver test_igfem_cli
+python -m unittest -v test_igfem_solver test_tetra_projection test_igfem_cli
 ```
 
 The same option applies to `main.py`, `strain_analysis.py`, `vp_from_strain.py`
