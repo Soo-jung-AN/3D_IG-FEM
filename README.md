@@ -67,17 +67,16 @@ invariants against the principal strains. The fractional volume change is **det(
 
 ## Nankai wedge
 
-![Nankai wedge at 37 shortening stages. Each frame compares marker beds, signed xz shear, J₂ and a synthetic reflection section.](docs/gallery/nankai-evolution.gif)
+![The Nankai wedge at 37 stages of shortening. Each frame shows marker beds, signed xz shear and J₂.](docs/gallery/nankai-strain.gif)
 
-**High strain follows the folds toward the trench.** Read each frame from top to bottom
-to compare marker beds, signed shear, distortion and synthetic reflections.
+**High strain follows the folds toward the trench.** Each frame shows the same
+3D particles colored by marker bed, signed shear and the deviatoric invariant J₂.
 Landward (+x) is **left**, seaward (−x) is **right**, and z points up.
 
 We used the corrected IG-FEM solver on 38 saved PFC particle configurations from
 `run25cg`. The 37 increments span **1.092–39.969 km** of shortening.
 An assumed convergence rate of 42 km/Myr gives **0.026–0.952 Myr** of equivalent
-model time. The first three views show particles in 3D. The bottom section
-projects the slab onto the x–z plane. All frames have the same horizontal extent.
+model time. All frames have the same horizontal extent.
 
 ### Shear and relative motion
 
@@ -102,24 +101,6 @@ Each bin contains at least six matched particles. For clarity, arrows appear
 on alternate rows for vectors of at least 50 m. These contrasts include distributed
 deformation and do not measure slip on an individual fault.
 [Displacement contrasts](docs/gallery/nankai-motion.csv)
-
-### Strain to synthetic seismic
-
-![Zero-offset synthetic reflection section, reference section and their difference at 39.969 km of shortening.](docs/gallery/nankai-reflections.png)
-
-**The deformed layering produces reflections even with the strain response switched off.**
-At 39.969 km of shortening, the two sections have a correlation of **0.772**.
-The root-mean-square amplitude of their difference is **0.637**
-times that of panel (a), evaluated across the full section on common finite samples.
-
-The strain-to-synthetic seismic (StoS) calculation applies the volume change
-det(F) − 1 to P-wave speed and density. The reference section uses the same
-deformed geometry and wavelet with the reference material properties.
-Both sections use normal-incidence reflectivity and a Ricker wavelet
-(3.05 Hz at the last stage). Shear and J₂ serve as structural
-comparisons. The wavelet acts on impedance contrasts in two-way time, and
-the panels show the result in depth coordinates.
-[All 37 calculations, frequencies and grid sizes](docs/gallery/nankai-stos.csv)
 
 ### Tensor components and invariants
 
@@ -155,16 +136,8 @@ We require `0 < det(F_increment) < 2` at each step of a particle's history.
 The cumulative maps and statistics also require a positive determinant and
 agreement between I₁ and ln det(F) within `3 × 10⁻⁶ + 10⁻⁵ |I₁|`.
 Gray marks flagged strain values. At the final stage **31,368 of 36,482**
-particles pass both checks. For the synthetic sections, flagged particles
-retain their reference properties. Motion estimates use matched positions
+particles pass both checks. Motion estimates use matched positions
 independently of the strain screen.
-
-The section combines all particles across the slab using the eight nearest
-projected centers and inverse squared distance weights. The separate 3D
-calculation retains the cross-slab coordinate and computes a trace for each
-horizontal grid location. Each stage uses the median P-wave speed divided by
-four median particle diameters as the wavelet frequency. The reference and
-strain-dependent calculations include the same seawater layer.
 
 </details>
 
