@@ -6,20 +6,34 @@ reference configuration.
 
 ## Tensor correction and strike-slip shear
 
-The corrected solution resolves a narrow strike-slip shear band. The original
-version put a large shear offset in the host material, which obscured the
-contrast with the fault core. In the bottom row of Figure 1, compare the
-high background in (g), the weak, mixed-sign band in (h), and the localized
-positive shear in (i). Each panel in a row uses the same particle positions
-and mesh.
+Correcting the tensor component order reveals a narrow band of positive shear
+along the strike-slip fault. In the bottom row, the archived code gives high
+shear throughout the host rock (g). The intermediate revision gives mixed
+signs in the core (h). The corrected calculation concentrates positive shear
+in the core (i).
 
-![Figure 1. Signed fault-parallel shear in normal, reverse and strike-slip simulations, from the archived GitHub version through the pre-SuperLU version to batched PARDISO.](docs/fault-shear.png)
+![Figure 1. Oblique 3D views of normal, reverse and strike-slip fault models. The corrected results show red, blue and red shear bands, respectively.](docs/fault-shear-3d.png)
 
-**Figure 1.** Initial particle positions in a 70 m slab along strike
-(25 < y < 95 m). The color scale saturates at ±1. Each point carries its
-own value. The left and center columns preserve the historical output
-formulas. The right column uses the corrected Green–Lagrange tensor.
-“GitHub main” labels the archived snapshot used for this comparison.
+**Figure 1.** The corrected strain field separates the fault core from the
+host rock. Each sphere retains its initial position and radius. Color shows
+signed, dimensionless fault-parallel shear from the initial to the final
+stage, with saturation at ±1. All nine views use the same camera and scale.
+The first two columns retain the historical strain formulas.
+[Archived main](https://github.com/Soo-jung-AN/3D_IG-FEM/tree/5f244080ea168af239bdb4d26e38627b42d3b4f3)
+identifies the original code used here.
+
+The 70 m slab contains 40,945 particles across the three models. Particle
+centers span `−600 ≤ x ≤ 600 m`, `25 < y < 95 m` and `−600 ≤ z ≤ 0 m`.
+The y axis follows strike and z points up. The [original x–z projection](docs/fault-shear.png)
+shows the same particles.
+
+### Strike-slip fault in 3D
+
+![Rotating close-up of the same strike-slip particles in panels g, h and i. The shear band extends through the slab.](docs/strike-slip-orbit.gif)
+
+Only the camera moves. The three views show the same 3,692 particles at
+fixed positions and strain values. The detail spans 270 m across strike,
+70 m along strike and 270 m vertically, centered 300 m below the surface.
 
 | Strike-slip region | Particles | Archived main | Pre-SuperLU | SuperLU | Block PARDISO | Batched PARDISO |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -28,8 +42,8 @@ formulas. The right column uses the corrected Green–Lagrange tensor.
 
 Values are medians of dimensionless tensor shear over the same interior
 particles. The core extends 7.5 m to either side of the settled fault center.
-The host begins 50 m from the center. The three simulations in Figure 1
-contribute 82,564 non-shell particles. The [summary CSV](docs/fault-shear.csv)
+The host begins 50 m from the center. The full models contain 82,564
+non-shell particles before the display crop. The [summary CSV](docs/fault-shear.csv)
 includes all three cases and a second core comparison with a common volume
 screen. See the [Word methodology note](docs/IGFEM_Methodology.docx) for
 the definitions, the separate six-increment check and the Model 3 benchmark.
