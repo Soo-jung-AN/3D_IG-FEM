@@ -9,13 +9,36 @@ import unittest
 import numpy as np
 from scipy.spatial import Delaunay
 
-from igfem_solver import select_solver
+from igfem_solver import deformation_gradient, select_solver
+from preprocessing3 import reshape_3D
 
 
 ROOT = Path(__file__).resolve().parent
 
 
 class CommandLineTests(unittest.TestCase):
+    def test_signed_strike_slip(self):
+        """y is strike and x is normal. This distinguishes H21 from H12."""
+        from strain_analysis import analyse
+        X = np.vstack((np.zeros(3), np.eye(3), np.ones(3)))
+        cells = np.array([[0, 1, 2, 3], [1, 2, 3, 4]])
+        for solver in ("superlu", "pardiso"):
+            if solver == "pardiso" and select_solver("auto") != "pardiso":
+                continue
+            for k in (-0.4, 0., 0.4):
+                with self.subTest(solver=solver, shear=k):
+                    Y = X.copy()
+                    Y[:, 1] += k * X[:, 0]
+                    F = deformation_gradient(X, Y, cells, solver)
+                    result = analyse(F)
+                    expected = np.zeros_like(F)
+                    expected[:, 0, 0] = k*k/2
+                    expected[:, 0, 1] = expected[:, 1, 0] = k/2
+                    np.testing.assert_allclose(F[:, 1, 0], k, rtol=0, atol=1e-12)
+                    np.testing.assert_allclose(F[:, 0, 1], 0, rtol=0, atol=1e-12)
+                    np.testing.assert_allclose(result["E"], expected, rtol=0, atol=1e-12)
+                    np.testing.assert_allclose(result["vol"], 0, rtol=0, atol=1e-12)
+
     def run_case(self, solver):
         import vtk
         rng = np.random.default_rng(712)
@@ -39,9 +62,11 @@ class CommandLineTests(unittest.TestCase):
             for p in X:
                 pts.InsertNextPoint(*p)
             grid.SetPoints(pts)
+            cells = []
             for tet in Delaunay(X).simplices:
                 if np.linalg.det(X[tet[1:]]-X[tet[0]]) < 0:
                     tet = tet[[1, 0, 2, 3]]
+                cells.append(tet)
                 grid.InsertNextCell(vtk.VTK_TETRA, 4, tet.tolist())
             writer = vtk.vtkXMLUnstructuredGridWriter()
             writer.SetFileName(str(txt/'tetrahedrone.vtu'))
@@ -69,6 +94,18 @@ class CommandLineTests(unittest.TestCase):
             vol = np.load(results/'vol_m4_1.npy')
             vtk_vol = np.array([pdata.GetArray("vol").GetValue(i) for i in range(len(X))])
             np.testing.assert_allclose(vtk_vol, vol, rtol=1e-6, atol=1e-7)
+            # main.py expands the tensor by hand. Check every exported component,
+            # including the H21 * H23 contribution to E13, on the same VTU mesh.
+            mesh = reshape_3D(X, np.asarray(cells))
+            gradient = deformation_gradient(X, Y, mesh, solver)
+            expected = 0.5 * (gradient.transpose(0, 2, 1) @ gradient - np.eye(3))
+            for i, j in zip(*np.triu_indices(3)):
+                key = f"E{i+1}{j+1}"
+                values = pdata.GetArray(key)
+                self.assertIsNotNone(values, key)
+                actual = np.array([values.GetValue(k) for k in range(len(X))])
+                np.testing.assert_allclose(actual, expected[:, i, j], rtol=1e-6,
+                                           atol=1e-7, err_msg=key)
             log = run("pfc_pipeline.py", "--stem", "txt/case", "--only", "strain", "vp")
             self.assertEqual(log.count("IG-FEM solver: "+solver), 2)
             with np.load(results/'strain_case.npz') as strain, np.load(results/'vp_case.npz') as vp:

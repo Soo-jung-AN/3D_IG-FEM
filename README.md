@@ -1,12 +1,113 @@
-# 3D_IG-FEM
-3-dimensional IG-FEM
+# 3D IG-FEM
+
+3D IG-FEM projects displacements from matched DEM particles onto a continuous
+deformation gradient field. The calculation uses four-node tetrahedra in the
+reference configuration.
+
+## Tensor correction and strike-slip shear
+
+The corrected solution resolves a narrow strike-slip shear band. The original
+version put a large shear offset in the host material, which obscured the
+contrast with the fault core. In the bottom row of Figure 1, compare the
+high background in (g), the weak, mixed-sign band in (h), and the localized
+positive shear in (i). Each panel in a row uses the same particle positions
+and mesh.
+
+![Figure 1. Signed fault-parallel shear in normal, reverse and strike-slip simulations, from the archived GitHub version through the pre-SuperLU version to batched PARDISO.](docs/fault-shear.png)
+
+**Figure 1.** Initial particle positions in a 70 m slab along strike
+(25 < y < 95 m). The color scale saturates at ±1. Each point carries its
+own value. The left and center columns preserve the historical output
+formulas. The right column uses the corrected Green–Lagrange tensor.
+“GitHub main” labels the archived snapshot used for this comparison.
+
+| Strike-slip region | Particles | Archived main | Pre-SuperLU | SuperLU | Block PARDISO | Batched PARDISO |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Core | 3,207 | 0.969 | -0.014 | 0.778 | 0.778 | 0.778 |
+| Host | 6,706 | 0.999978 | -1.68e-07 | 0.000020 | 0.000020 | 0.000020 |
+
+Values are medians of dimensionless tensor shear over the same interior
+particles. The core extends 7.5 m to either side of the settled fault center.
+The host begins 50 m from the center. The three simulations in Figure 1
+contribute 82,564 non-shell particles. The [summary CSV](docs/fault-shear.csv)
+includes all three cases and a second core comparison with a common volume
+screen. See the [Word methodology note](docs/IGFEM_Methodology.docx) for
+the definitions, the separate six-increment check and the Model 3 benchmark.
+
+### Why the order matters
+
+The first index of `H[i,j]` is the displacement component and the second
+is the reference coordinate. The original assembly emitted derivatives
+diagonal first, but the code read them back row by row.
+
+| Zero-based slot | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Original assembly | 11 | 22 | 33 | 12 | 23 | 31 | 13 | 21 | 32 |
+| Current order | 11 | 12 | 13 | 21 | 22 | 23 | 31 | 32 | 33 |
+
+The reference identity belongs in the diagonal slots. Those were 0, 1, 2
+in the old assembly. Moving the identity to 0, 4, 8 without reordering the
+derivatives left an error in `f389b09`. The correction in `78b224c`
+restored consistent indexing. The current solver uses row order throughout,
+with the identity added once to columns 0, 4, 8. The expanded expression
+for `E13` also uses the product `H21 * H23` in place of `H21 * H13`.
+
+```python
+# F has shape (n_particles, 3, 3) and already includes the identity.
+E = 0.5 * (F.transpose(0, 2, 1) @ F - np.eye(3))
+vol = np.linalg.det(F) - 1.0
+```
+
+For a vertical fault with x normal to the fault and y along strike,
+prescribing `u_y = k X` gives `F21 = k`, `F12 = 0`, `E12 = k / 2`,
+`E11 = k**2 / 2` and `vol = 0`. The test below checks both signs
+and zero displacement. The CLI tests also compare all six strain fields
+in the VTK export against the matrix calculation.
+
+```sh
+python -m unittest -v test_igfem_cli.CommandLineTests.test_signed_strike_slip
+```
+
+### Scope of the checks
+
+For the direct initial-to-final comparison we matched particle IDs,
+unwrapped the periodic direction and removed the driven shells. We projected
+the tensor onto the fault normal and the down-dip direction for normal and
+reverse faults, or onto the normal and the strike direction for strike slip.
+Batched PARDISO and SuperLU agreed to within 1.39 × 10⁻⁹ in every independent
+strain component. Both identified the same 3,085 particles with
+`det(F) <= 0`. The table above retains these points to compare the codes.
+Inspect them before interpreting local strains.
+
+For the strike-slip case, screening the core with the common SuperLU
+criterion `0 < det(F) < 2` retained 2,403 particles and gave a corrected
+median of 0.703. The six-stage analysis in the method note uses incremental
+gradients and Hencky strain. The two measures should be interpreted separately.
+
+Figure 1 uses local fault-box simulations. The separate Model 3 dataset
+bundled here lets you run the current strain workflow. `strain_analysis.py`
+builds its own Delaunay mesh. `main.py` and `run_stage.py` read the supplied
+VTU mesh.
+
+```sh
+mkdir results_model3_check
+python strain_analysis.py --init txt_strikeslip/init_pos3.txt --pos txt_strikeslip/pos_3.txt --alpha 125 --q-min 0.05 --solver auto --out results_model3_check/strain.npz
+```
+
+The new assembly forms nine loads directly in batches. On the 52,995-particle
+Model 3 example, the median time from input to compressed output was 21.62 s
+with batched PARDISO and 391.77 s with the earlier explicit-operator SuperLU
+implementation. Peak process memory was 487.2 and 1,468.1 MiB, respectively.
+Each version ran three times with one numerical thread. System load varied.
+Both backends in the **current** code use batched assembly, so changing
+`--solver` alone will not reproduce the historical comparison.
+
+<details>
+<summary>Original repository illustration</summary>
 
 <img width="1353" height="1250" alt="Image" src="https://github.com/user-attachments/assets/71644e9b-10cc-46df-9956-970df1b96dbe" />
 
-
-
-
-3D Delanauy triangulation is required to generate vtu mesh domain (e.g., tetrahedrone.vtu in the "main.py") using an open source visualization software, Paraview (https://www.paraview.org/).
+</details>
 
 ## Solver selection
 
@@ -80,10 +181,8 @@ Elapsed time (IG-FEM solving)            : 967 sec
 
 Elapsed time (VTKUnstructuredConverter2) : 6 sec
 
-The assembly loops are plain Python (the numba decorators in Assembly3.py /
-preprocessing3.py are commented out), so the ~16 min is dominated by the
-element loop, not by the linear algebra. Re-enabling numba would cut it
-substantially.
+The earlier implementation ran its element loops in Python. The batched
+implementation now uses vectorized NumPy operations.
 
 Earlier versions of this code needed ~17 GB to solve and ~35 GB to write the
 .vtk, and were run on a 32-core Xeon workstation with 128 GB RAM. Both
