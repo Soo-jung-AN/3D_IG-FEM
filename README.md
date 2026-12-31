@@ -67,49 +67,104 @@ invariants against the principal strains. The fractional volume change is **det(
 
 ## Nankai wedge
 
-![37 saved 3D stages of marker beds and the second deviatoric invariant during shortening of the Nankai wedge.](docs/gallery/nankai-evolution.gif)
+![Nankai wedge at 37 shortening stages. Each frame compares marker beds, signed xz shear, J₂ and a synthetic reflection section.](docs/gallery/nankai-evolution.gif)
 
-**Folded beds and high J₂ extend seaward as shortening increases.**
-The upper view tracks marker beds. The lower view shows distortion in the same
-particles. Landward is left. The 37 saved stages span **1.092–39.969 km** of
-shortening, with no vertical exaggeration. Dividing by the assumed convergence
-rate of 42 km/Myr gives **0.026–0.952 Myr** of equivalent model time.
+**High strain follows the folds toward the trench.** Read each frame from top to bottom
+to compare marker beds, signed shear, distortion and synthetic reflections.
+Landward (+x) is **left**, seaward (−x) is **right**, and z points up.
 
-### Six components through time
+We used the corrected IG-FEM solver on 38 saved PFC particle configurations from
+`run25cg`. The 37 increments span **1.092–39.969 km** of shortening.
+An assumed convergence rate of 42 km/Myr gives **0.026–0.952 Myr** of equivalent
+model time. The first three views show particles in 3D. The bottom section
+projects the slab onto the x–z plane. All frames have the same horizontal extent.
 
-![Three normal and three shear components of cumulative Hencky strain through all 37 stages.](docs/gallery/nankai-components.gif)
+### Shear and relative motion
 
-**Inclined bands are clearest in h<sub>xz</sub>** (d). The left column shows the
-normal components and the right shows the shear components of cumulative
-Hencky strain **h = ½ ln(FFᵀ)**. Each scale spans −1 to +1.
+![Cumulative and incremental signed shear above the horizontal displacement contrast and measured relative displacement arrows.](docs/gallery/nankai-shear.png)
+
+**In the final increment, negative shear concentrates along the base and turns
+upward near the wedge front.** The cumulative field retains several dipping bands
+farther landward.
+Panel (a) shows cumulative Hencky shear h<sub>xz</sub>. Panel (b) shows shear
+computed from the last two snapshots at 38.924 and 39.969 km of shortening.
+Both use the same scale. In simple shear, blue (negative) means the upper
+material moves seaward relative to the lower material. Red (positive) means
+landward motion. Rotation and inclined structures can complicate this interpretation.
+
+**Panel (c) checks direction directly from particle motion.** At x = 38.5 km
+and midpoint z = −0.25 km, the upper group moved **429 m seaward and 474 m upward**
+relative to the lower group. Arrows show the median
+displacement of the upper group minus that of the lower group over the final
+increment. Color shows its horizontal component in meters. Each pair occupies the
+same 1 km interval in x, with 0.5 km tall bins centered 1 km apart in z.
+Each bin contains at least six matched particles. For clarity, arrows appear
+on alternate rows for vectors of at least 50 m. These contrasts include distributed
+deformation and do not measure slip on an individual fault.
+[Displacement contrasts](docs/gallery/nankai-motion.csv)
+
+### Strain to synthetic seismic
+
+![Zero-offset synthetic reflection section, reference section and their difference at 39.969 km of shortening.](docs/gallery/nankai-reflections.png)
+
+**The deformed layering produces reflections even with the strain response switched off.**
+At 39.969 km of shortening, the two sections have a correlation of **0.772**.
+The root-mean-square amplitude of their difference is **0.637**
+times that of panel (a), evaluated across the full section on common finite samples.
+
+The strain-to-synthetic seismic (StoS) calculation applies the volume change
+det(F) − 1 to P-wave speed and density. The reference section uses the same
+deformed geometry and wavelet with the reference material properties.
+Both sections use normal-incidence reflectivity and a Ricker wavelet
+(3.05 Hz at the last stage). Shear and J₂ serve as structural
+comparisons. The wavelet acts on impedance contrasts in two-way time, and
+the panels show the result in depth coordinates.
+[All 37 calculations, frequencies and grid sizes](docs/gallery/nankai-stos.csv)
+
+### Tensor components and invariants
+
+![All six signed components of Hencky strain, its trace I₁ and the deviatoric invariant J₂ over 37 stages.](docs/gallery/nankai-components.gif)
+
+**The x–z shear component reveals the sign of deformation across the dipping bands.**
+Panels (a–f) pair the three normal strains with the three tensor shears.
+Panels (g) and (h) show I₁ and J₂. All signed maps saturate at ±1.
+J₂ uses a logarithmic scale from 0.0001 to 10.
 [Full-resolution final stage](docs/gallery/nankai-tensor.png)
 
-### Invariants through time
+![Particle means and 10th–90th percentiles of I₁ and J₂. A dotted line marks the addition of new particles.](docs/gallery/nankai-invariants.png)
 
-![Mean I₁ and J₂ with particle percentiles over 37 stages. Dotted lines mark the particle addition at 29.510 km.](docs/gallery/nankai-invariants.png)
-
-**Mean J₂ drops from 1.69 to 1.22 when new particles enter at 29.510 km.**
-The tracked population grows from 27,571 to 37,424, with new particles starting
-at zero strain. The drop alone cannot establish unloading. Points show particle
-means and shading spans the 10th–90th percentiles. At 39.969 km, the means
-are **I₁ = 0.0569** and **J₂ = 1.778**.
-[Download all 37 stages and particle counts](docs/gallery/nankai-fields.csv)
+**Mean J₂ falls from 1.82 to 1.34 when new particles enter at 29.510 km.**
+The tracked population grows from 27,571 to 37,424. Newly introduced particles
+start at zero strain, so the drop alone cannot establish unloading.
+Points show means and shading spans the 10th–90th percentiles. At the last
+stage, **mean I₁ is 0.0409 and mean J₂ is 2.045**.
+[Strain statistics and particle counts](docs/gallery/nankai-fields.csv)
 
 <details>
-<summary>Which particles enter the animations and the statistics?</summary>
+<summary>Particle selection and calculation details</summary>
 
-The animations use the saved 3D particle renders from the Nankai PFC model
-(`run25cg`). Each frame fits the current particle extent. Gray in the strain views
-marks a missing field or a failed incremental check, which requires
-`0 < det(F_increment) < 2` throughout the particle history.
-The distortion colors use the exact conversion **J₂ = ¾ d²** from the saved
-equivalent Hencky strain **d**. We verified it against all six components at each stage.
+The model has frictionless side walls 800 m apart. We match particles by ID,
+exclude the rigid belt and build a new reference mesh for each increment.
+We compose the incremental deformation gradients in double precision and
+rotate the result into the geographic frame using the model tilt of 2.5°.
+The singular values and left singular vectors give the spatial Hencky
+strain **h = ½ ln(FFᵀ)**. The incremental map applies the same definition
+to the last increment alone.
 
-We computed I₁ and J₂ directly from the six saved components for the curves and CSV.
-Those statistics also require a positive cumulative determinant and agreement between
-I₁ and ln det(F) within `3 × 10⁻⁶ + 10⁻⁵ |I₁|`. At the last stage 31,368 of 36,482
-particles pass the history check. The additional check excludes 101, including 11
-with nonpositive cumulative determinants, leaving **31,267** for the statistics.
+We require `0 < det(F_increment) < 2` at each step of a particle's history.
+The cumulative maps and statistics also require a positive determinant and
+agreement between I₁ and ln det(F) within `3 × 10⁻⁶ + 10⁻⁵ |I₁|`.
+Gray marks flagged strain values. At the final stage **31,368 of 36,482**
+particles pass both checks. For the synthetic sections, flagged particles
+retain their reference properties. Motion estimates use matched positions
+independently of the strain screen.
+
+The section combines all particles across the slab using the eight nearest
+projected centers and inverse squared distance weights. The separate 3D
+calculation retains the cross-slab coordinate and computes a trace for each
+horizontal grid location. Each stage uses the median P-wave speed divided by
+four median particle diameters as the wavelet frequency. The reference and
+strain-dependent calculations include the same seawater layer.
 
 </details>
 
@@ -171,6 +226,20 @@ SciPy SuperLU otherwise. Select either explicitly with `--solver pardiso` or
 
 [Build a tetrahedral mesh](make_mesh.py) · [Process PFC exports](pfc_pipeline.py) ·
 [Compute seismic velocities](vp_from_strain.py) · [Generate a synthetic section](seismic_section.py)
+
+</details>
+
+<details>
+<summary>Horst-and-graben example and related work</summary>
+
+From the repository root, [main.py](main.py) reads the reference and deformed
+coordinates, contact forces, radii and tetrahedral mesh in [txt](txt).
+Run `python main.py` and open `results/80-3.vtk` in ParaView.
+Keep mesh points in the same order as the particle coordinates for new models.
+
+[HM_DEM](https://github.com/Soo-jung-AN/HM_DEM) compares methods for estimating
+seismic velocities from particle models. A planned comparison with ASPECT
+will examine strain localization and central horst subsidence at equal bulk extension.
 
 </details>
 
