@@ -7,15 +7,16 @@ reference configuration.
 ## Tensor correction and strike-slip shear
 
 Correcting the tensor component order reveals a narrow band of positive shear
-along the strike-slip fault. In the bottom row, the archived code gives high
+along the strike-slip fault. In the third row, the archived code gives high
 shear throughout the host rock (g). The intermediate revision gives mixed
 signs in the core (h). The corrected calculation concentrates positive shear
 in the core (i).
 
-![Figure 1. Oblique 3D views of normal, reverse and strike-slip fault models. The corrected results show red, blue and red shear bands, respectively.](docs/fault-shear-3d.png)
+![Figure 1. Oblique 3D views of normal, reverse and strike-slip fault models. Panel (j) compares preprocessing, assembly, solving and 3D plotting times for five versions.](docs/fault-shear-3d-timed.png)
 
 **Figure 1.** The corrected strain field separates the fault core from the
-host rock. Each sphere retains its initial position and radius. Color shows
+host rock. Panel (j) compares the five implementations on the same strike-slip
+model used in (g)–(i). Each sphere retains its initial position and radius. Color shows
 signed, dimensionless fault-parallel shear from the initial to the final
 stage, with saturation at ±1. All nine views use the same camera and scale.
 The first two columns retain the historical strain formulas.
@@ -26,6 +27,34 @@ The 70 m slab contains 40,945 particles across the three models. Particle
 centers span `−600 ≤ x ≤ 600 m`, `25 < y < 95 m` and `−600 ≤ z ≤ 0 m`.
 The y axis follows strike and z points up. The [original x–z projection](docs/fault-shear.png)
 shows the same particles.
+
+### Stage times for Figure 1j
+
+The mean elapsed time decreased from 23.05 s with the archived code to 4.23 s with
+batched PARDISO (5.45× speedup). With the same corrected tensor convention,
+explicit assembly took 3.53 s with block PARDISO and batched assembly took
+0.76 s. The first two rows retain the original tensor errors.
+
+The bars show mean wall time over three trials per implementation, from
+two unwrapped snapshots to one PNG. We rotated execution order, pinned the
+process to one logical CPU and used one numerical thread. All 15 runs
+used the same 24,305 particles and 138,645 tetrahedra. We warmed up the
+solvers and renderer and compiled explicit element loops with Numba before
+timing. System load varied from 45.6% to 72.0%.
+
+| Stage | Timed work |
+| --- | --- |
+| Preprocessing | Read both snapshots, match particle IDs, remove the driven shells and build the mesh. |
+| Assembly | Form the mass matrix, any explicit operators and all right-hand sides. |
+| Solving | Factor the matrix, solve for nine gradient components and compute shear strain. |
+| 3D plotting | Select the 11,797 particles in the slab, render one view and save an 828 × 564 pixel PNG. |
+
+Preprocessing and plotting use the same code across versions. Their measured
+differences include timing variability. The three corrected paths produced
+identical pixels. The [per-run times](docs/strike-slip-trials.csv) include
+mesh and pixel checksums. The [summary](docs/strike-slip-timing.csv) gives
+means, medians and ranges. The separate Model 3 benchmark below ends at
+compressed strain output and uses a different particle set.
 
 ### Strike-slip fault in 3D
 
@@ -46,7 +75,7 @@ The host begins 50 m from the center. The full models contain 82,564
 non-shell particles before the display crop. The [summary CSV](docs/fault-shear.csv)
 includes all three cases and a second core comparison with a common volume
 screen. See the [Word methodology note](docs/IGFEM_Methodology.docx) for
-the definitions, the separate six-increment check and the Model 3 benchmark.
+the stage definitions, the six-increment check and the Model 3 benchmark.
 
 ### Why the order matters
 
